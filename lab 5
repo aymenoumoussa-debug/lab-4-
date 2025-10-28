@@ -1,0 +1,55 @@
+#lab 5
+from machine import Pin, I2C
+import time
+
+# Setup I2C for DS3231
+i2c = I2C(1, sda=Pin(14), scl=Pin(15))
+rtc_address = 0x68  # DS3231 address
+
+# Setup button on GPIO 16
+button = Pin(16, Pin.IN, Pin.PULL_DOWN)
+
+# Open log file once (append mode)
+log = open("log.txt", "a")
+
+def read_seconds():
+    data = i2c.readfrom_mem(rtc_address, 0x00, 1)
+    sec_bcd = data[0]
+    return (sec_bcd >> 4) * 10 + (sec_bcd & 0x0F)
+
+print("Press the button to START counting 15 seconds...")
+
+try:
+    while True:
+        # Wait for first press
+        while button.value() == 0:
+            pass
+        start_sec = read_seconds()
+        print("Started at:", start_sec, "seconds")
+        
+        # Wait for second press
+        while button.value() == 1:
+            pass  # just to debounce
+        
+        print("Now count 15 seconds... press again when ready!")
+        while button.value() == 0:
+            pass
+        end_sec = read_seconds()
+        
+        # Calculate elapsed time (handle wrap from 59 → 0)
+        if end_sec < start_sec:
+            end_sec += 60
+        elapsed = end_sec - start_sec
+        
+        print("You counted:", elapsed, "seconds")
+        
+        # Save to log file
+        log.write("Counted: " + str(elapsed) + " seconds\n")
+        log.flush()
+
+        print("Logged. Do it again.\n")
+
+except KeyboardInterrupt:
+    print("Program stopped.")
+finally:
+    log.close()
